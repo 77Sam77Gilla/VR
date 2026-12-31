@@ -882,13 +882,15 @@ function readXR(frame){
   }
   return true;
 }
+let fehler='',bilder=0;const sicher=f=>{try{f()}catch(e){if(!fehler){fehler=String(e?.message||e)+' '+String(e?.stack||'').split('\n')[1];console.error(e)}}}; // ein Fehler darf nie das Bild anhalten
+renderer.debug.onShaderError=(gl,p,v,f)=>{fehler||=('Shader '+(gl.getShaderInfoLog(f)||gl.getShaderInfoLog(v)||gl.getProgramInfoLog(p)||'')).slice(0,300);console.error(fehler)};
 renderer.setAnimationLoop((ms,frame)=>{
   if(window.kokosjagd?.pause)return;
   const roh=ms-last,dt=Math.min(.033,Math.max(.004,roh/1000));last=ms;
   if(renderer.xr.isPresenting){
-    if(frame&&readXR(frame)){if(!seated){seated=true;spawn()}player(dt);figur(dt);schritt(dt,ms/1000);leistung(roh)}
+    if(frame&&readXR(frame)){if(!seated){seated=true;spawn()}sicher(()=>player(dt));sicher(()=>figur(dt));sicher(()=>schritt(dt,ms/1000));leistung(roh)}
     rig.position.copy(P.pos);rig.rotation.y=P.yaw;
-    vorBild(P.pos.x+P.head.x,P.pos.z+P.head.z,P.pos.z+P.head.z,P.pos.x+P.head.x);
+    sicher(()=>vorBild(P.pos.x+P.head.x,P.pos.z+P.head.z,P.pos.z+P.head.z,P.pos.x+P.head.x));bilder++;
   }else{ // Vorschau ohne Brille: Figur vor dem Spiegel
     const hoch=innerWidth<innerHeight;P.pos.set(0,0,0);P.vel.set(0,0,0);P.m.set(0,0,0);P.yaw=0;P.head.set(0,STEH()+.004,-.6);P.look.identity();P.stand=1;
     for(const h of hands){h.stuck=false;h.zeit=9;h.n.copy(UP);h.mesh.position.set(h.side*.30,.27,-.76);h.mesh.quaternion.setFromAxisAngle(V(1,0,0),-.75)}
@@ -909,7 +911,7 @@ if(info2)info.textContent=info2+' '+info.textContent;if(ok){go.disabled=false;go
 go.onclick=async()=>{
   try{ac??=new AudioContext();ac.resume()}catch{}
   try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
-    seated=false;last=performance.now();F.kopf&&(F.kopf.visible=false);schattenRest=3;try{await s.updateTargetFrameRate?.(72)}catch{}s.addEventListener('end',()=>{if(fps)info.textContent='Letzte Runde: '+Math.round(fps)+' Bilder pro Sekunde (Ziel 72), Sparstufe '+stufe+' von 4.';F.kopf&&(F.kopf.visible=true);setTimeout(size)});await renderer.xr.setSession(s)}
+    seated=false;last=performance.now();F.kopf&&(F.kopf.visible=false);schattenRest=3;s.addEventListener('end',()=>{if(fehler)info.textContent='Fehler: '+fehler;else if(!fps)info.textContent='VR beendet nach '+bilder+' Bildern.';else info.textContent='Letzte Runde: '+Math.round(fps)+' Bilder pro Sekunde (Ziel 72), Sparstufe '+stufe+' von 4.';F.kopf&&(F.kopf.visible=true);setTimeout(size)});await renderer.xr.setSession(s);try{s.updateTargetFrameRate?.(72)?.catch?.(()=>{})}catch{}}
   catch(e){info.textContent='VR konnte nicht starten: '+e.message}
 };
 window.kokosjagd={T,EIS,P,probe,hands,F,player,figur,THREE,scene,camera,renderer,rig,katanas,katanaSchritt,hose,ablegen,schritt,vorBild,GEG,dinge,BLUT,knoepfe,solids,zerteilen,sterben,kapselG,DARM,trifftHalm,GRAS,SCH,dreiecke:()=>renderer.info.render,gegnerNeu,dingeNeu,SPG,get JP(){return JP},get stufe(){return stufe},statisch}; // zum Testen
